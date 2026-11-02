@@ -105,8 +105,8 @@ tuning:
   robot:
     q_limits_min_deg: [-180, -180, -180, -180, -180, -180]
     q_limits_max_deg: [180, 180, 180, 180, 180, 180]
-    max_velocity_deg_s: [15, 16, 20, 40, 50, 50]
-    max_acceleration_deg_s2: [35, 50, 50, 80, 80, 90]
+    max_velocity_deg_s: [12, 12, 16, 40, 50, 50]
+    max_acceleration_deg_s2: [35, 30, 40, 80, 80, 90]
     headless: false
     initial_pose_deg: [0.0, -90.0, 90.0, 0.0, 0.0, 0.0]
   collision:
@@ -206,7 +206,7 @@ tuning:
 
   game:
     # --- Core game ---
-    duration_s: 600                  # play-stage length (seconds) -- 600 s (10 minutes)
+    duration_s: 300                  # play-stage length (seconds) -- 600 s (10 minutes)
     sum_score_rate_unit_per_s: 100
     sim_bucket_values:
       a: [120, 80, 40]              # seed scores (no weight sensors in this profile)
