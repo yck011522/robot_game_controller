@@ -47,7 +47,7 @@ def plot_c3(env: PlotEnv) -> None:
     total = " + ".join(f"c.dist_ledger_rad_j{j}" for j in range(1, 7))
     df = env.cached("C3", f"SELECT c.game_id, c.side, {total} AS total_rad FROM catalog c JOIN g ON g.game_id = c.game_id "
                           f"WHERE c.dist_ledger_rad_j1 IS NOT NULL AND {filt}")
-    p = df.pivot(index="game_id", columns="side", values="total_rad").dropna()
+    p = df.pivot(index="game_id", columns="side", values="total_rad").reindex(columns=["a", "b"]).dropna()
     lo = 0.05
     fig, ax = env.figure(5.6, 5.6)
     rng = np.random.default_rng(1)

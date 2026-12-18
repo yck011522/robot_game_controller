@@ -1,0 +1,93 @@
+{
+  "settings": {
+    "not_free_play": {
+      "enabled": true,
+      "min_free_play_s": 5.0
+    },
+    "short_duration": {
+      "enabled": true,
+      "shortfall_s": 5.0
+    },
+    "low_travel": {
+      "enabled": false,
+      "min_robot_deg": 898.0
+    },
+    "low_interval": {
+      "enabled": true,
+      "speed_dps": 3.0,
+      "min_percent": 50.0
+    },
+    "scatter": {
+      "x": "total_score",
+      "y": "active_share_pct",
+      "x_scale": "linear",
+      "y_scale": "linear"
+    }
+  },
+  "counts": {
+    "retained": 7186,
+    "excluded": 2629,
+    "unknown": 37
+  },
+  "rule_matches": {
+    "not_free_play": 1787,
+    "short_duration": 778,
+    "low_travel": 1190,
+    "low_interval": 2186
+  },
+  "sole_enabled_matches": {
+    "not_free_play": 28,
+    "short_duration": 219,
+    "low_travel": 0,
+    "low_interval": 596
+  },
+  "figures": [
+    "A1_games_per_day.png",
+    "A2_dataset_availability.png",
+    "A3_media_availability.png",
+    "A4_mic_availability.png",
+    "A5_stream_spacing_gaps.png",
+    "A7_rows_bytes_duration.png",
+    "B1_play_active_hist.png",
+    "B2_countdown_left_hist.png",
+    "B3_configured_actual_play.png",
+    "B4_tutorial_duration.png",
+    "B6_play_pause_time.png",
+    "B7_play_pause_count.png",
+    "B8_time_to_play.png",
+    "C12_play_time_travel.png",
+    "C13_input_active_share.png",
+    "C1_robot_travel_hist.png",
+    "C3_travel_a_vs_b.png",
+    "C4_practice_duration.png",
+    "C5_practice_max_people.png",
+    "C6_dial_speed_hist.png",
+    "C7_active_share_vs_threshold.png",
+    "C9_joint_travel_share.png",
+    "D1_concurrency_k.png",
+    "D2_pairwise_dial_activity.png",
+    "D7_concurrency_ledger_score.png",
+    "E1_lead_hist.png",
+    "E3_dial_speed_lead.png",
+    "E7_lead_share_vs_threshold.png",
+    "F1_clamp_hist.png",
+    "F2_limiter_overlap.png",
+    "G1_fault_duration.png",
+    "G2_fault_count.png",
+    "G3_fault_pause_duration.png",
+    "G4_fault_rate.png",
+    "G6_first_fault_time.png",
+    "G7_fault_epochs.png",
+    "H1_final_score_hist.png",
+    "H7_travel_ledger_score.png",
+    "H8_ledger_score_margin.png",
+    "I1_people_count_hist.png",
+    "I2_people_carpet.png",
+    "I4_track_ids_vs_people.png",
+    "K1_weekday_hour_heatmap.png",
+    "K2_intergame_gap.png",
+    "K3_temporal_run_length.png",
+    "K4_run_position_score.png",
+    "K5_run_position_travel.png"
+  ]
+}

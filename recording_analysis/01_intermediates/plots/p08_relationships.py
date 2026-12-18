@@ -19,13 +19,12 @@ import pandas as pd
 
 from p07_quality_timing import activity
 from play_sample import get_controller_sample, get_play_sample
-from plot_common import L1_DATA, PALETTE, PlotEnv, add_args
+from plot_common import PALETTE, PlotEnv, add_args
 
 
 def teams(env: PlotEnv) -> pd.DataFrame:
     """Called by travel/score/fault plots; return ledger metrics and observed robot coverage."""
     total = "+".join(f"c.dist_ledger_rad_j{joint}" for joint in range(1, 7))  # whole-recording travel in radians
-    source = (L1_DATA / "manifest.parquet").as_posix()  # coverage from successful robot outputs
     sql = f"""SELECT c.game_id,c.side,c.profile_name,c.score_side_ledger AS score,
         {','.join(f'c.dist_ledger_rad_j{joint}' for joint in range(1, 7))},{total} AS travel,
         g.play_active_s,g.play_paused_s,g.play_cd0_s,coalesce(f.n_faults,0) AS n_faults,
@@ -35,7 +34,7 @@ def teams(env: PlotEnv) -> pd.DataFrame:
         min(play_elapsed_s) AS first_fault_s FROM fault_events WHERE stage_at_start='play'
         GROUP BY 1,2) f USING(game_id,side)
         LEFT JOIN (SELECT game_id,side,status IN ('built','skipped') AND n_rows>0 AS robot_ok
-        FROM read_parquet('{source}',hive_partitioning=false) WHERE dataset='robot_20hz') m USING(game_id,side)
+        FROM plot_manifest WHERE dataset='robot_20hz') m USING(game_id,side)
         WHERE c.folder_exists"""  # absence of events is zero only when robot coverage exists
     return env.cached("C9_G2_H7_teams", sql)
 
@@ -186,7 +185,7 @@ def plot_h7(env: PlotEnv) -> None:
 def plot_h8(env: PlotEnv) -> None:
     """Called by main; signed team score margin, with double-zero games in a separate bar."""
     df = env.apply_game_filter(teams(env), "H8")  # complete paired ledger scores required
-    paired = df.pivot(index="game_id", columns="side", values="score").dropna()  # one game per margin
+    paired = df.pivot(index="game_id", columns="side", values="score").reindex(columns=["a", "b"]).dropna()
     zero = (paired.a == 0) & (paired.b == 0)  # a distinct no-score group
     margin = (paired.a - paired.b)[~zero]  # ties with positive scores remain in histogram
     fig, axes = env.figure(10, 4.5, ncols=2, gridspec_kw={"width_ratios": [3, 1]})  # separate categorical count
@@ -206,8 +205,9 @@ def sessions(env: PlotEnv) -> pd.DataFrame:
     anomalies are excluded and reported. Overlapping recordings start a new run.
     Split at local midnight. A temporal run does not establish player identity.
     """
-    sql = """SELECT game_id,min(t0_ns) AS t0_ns,min(t_start_us) AS start_us,
-        max(t_end_us) AS end_us FROM state GROUP BY 1"""  # no assumptions about audio or skeleton clocks
+    state_source = "all_recorded_state" if env.cohort_key else "state"  # preserve adjacency across exclusions
+    sql = f"""SELECT game_id,min(t0_ns) AS t0_ns,min(t_start_us) AS start_us,
+        max(t_end_us) AS end_us FROM {state_source} GROUP BY 1"""  # no assumptions about audio or skeleton clocks
     df = env.cached("K2_K5_recording_bounds", sql).sort_values("t0_ns").copy()  # full corpus defines runs before plot filtering
     df["date"] = df.game_id.str[:10]  # folder date is Hong Kong local date
     df["gap_s"] = (df.t0_ns - df.t0_ns.shift()) / 1e9 + (df.start_us - df.end_us.shift()) / 1e6  # previous recording end to next start
@@ -223,22 +223,24 @@ def plot_sessions(env: PlotEnv, pid: str) -> None:
     """Called by main for K2-K5; draw temporal gaps, lengths and per-position ledger metrics."""
     df = sessions(env)  # runs are computed on all recorded games, before filtering
     cutoff = float(env.opt("sessions", "max_gap_s"))  # visible assumption on every run plot
+    retained = df.game_id.isin(env.con.execute("SELECT game_id FROM retained_games").fetchnumpy()["game_id"]) if env.cohort_key else pd.Series(True, index=df.index)
     if pid == "K2":
-        values = df.loc[(df.gap_s >= 0) & df.date.eq(df.date.shift()), "gap_s"]  # exclude overnight gaps and overlapping recordings
+        pairs = retained & retained.shift(fill_value=False)
+        values = df.loc[pairs & (df.gap_s >= 0) & df.date.eq(df.date.shift()), "gap_s"]  # exclude overnight gaps and overlapping recordings
         upper = float(env.opt("plot.K2", "xmax"))  # tail included in last display bin
         fig, ax = env.figure()  # gap distribution informs cutoff choice
         ax.hist(values.clip(upper=np.nextafter(upper, 0)), bins=int(env.opt("plot.K2", "bins")), range=(0, upper), color=PALETTE[0])
         ax.axvline(cutoff, color=PALETTE[3], ls="--", label=f"candidate gap {cutoff:g}s")
         ax.set(xlabel="previous recording end to next recording start (s)", ylabel="same-day adjacent pairs", yscale="log",
-               title=f"K2  Inter-game gaps; overflow={(values > upper).sum():,}; overlaps={(df.gap_s < 0).sum():,}")
+               title=f"K2  Inter-game gaps; overflow={(values > upper).sum():,}; overlaps={(pairs & (df.gap_s < 0)).sum():,}")
         ax.legend()
         env.save(fig, "K2_intergame_gap")
     elif pid == "K3":
-        lengths = df.groupby("run_id").size()  # one count per run
+        lengths = df[retained].groupby("run_id").size()  # one count per run
         fig, ax = env.figure()  # integer bars, includes singleton runs
         counts = lengths.value_counts().sort_index()  # no artificial upper cutoff
         ax.bar(counts.index, counts, color=PALETTE[0])
-        ax.set(xlabel="recorded games in temporal run", ylabel="temporal runs", yscale="log",
+        ax.set(xlabel="retained games per original temporal run" if env.cohort_key else "recorded games in temporal run", ylabel="temporal runs", yscale="log",
                title=f"K3  Run length (gap <= {cutoff:g}s, split at midnight); n={len(lengths):,}")
         env.save(fig, "K3_temporal_run_length")
     else:

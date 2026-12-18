@@ -51,6 +51,8 @@ def add_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--only", default="", help="comma list of plot ids to make, e.g. B1,B2 (default: all)")
     ap.add_argument("--recompute", action="store_true", help="ignore the aggregate cache and rerun queries")
     ap.add_argument("--formats", default="", help="override ini: comma list such as png,pdf")
+    ap.add_argument("--cohort", type=Path, help="Layer 2 CSV with game_id, side and classification")
+    ap.add_argument("--output-dir", type=Path, help="figure output directory")
 
 
 class PlotEnv:
@@ -62,21 +64,48 @@ class PlotEnv:
         self.cfg.read(INI_PATH, encoding="utf-8")
         self.only = {s.strip() for s in args.only.split(",") if s.strip()}
         self.formats = [f for f in (args.formats or self.cfg.get("general", "formats")).split(",") if f]
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cohort = getattr(args, "cohort", None)  # side classification snapshot from saved rules
+        self.output_dir = getattr(args, "output_dir", None) or PLOTS_DIR
+        if cohort and self.output_dir.resolve() == PLOTS_DIR.resolve():
+            raise ValueError("Choose a separate --output-dir for filtered plots")
+        self.cohort_key = hashlib.sha256(cohort.read_bytes()).hexdigest() if cohort else None
+        self.cache_dir = self.output_dir.parent / "plot_cache" if cohort else CACHE_DIR
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.output_dir.mkdir(parents=True, exist_ok=True)
         self.con = duckdb.connect()
         self.con.execute(f"SET memory_limit='{self.cfg.get('general', 'duckdb_memory_limit')}'")
         self.con.execute(f"SET temp_directory='{(L1_DATA / 'duckdb_tmp').as_posix()}'")
         self.con.execute("SET preserve_insertion_order=false")
         cat = (paths.stage_data_dir("00_catalog") / "catalog.parquet").as_posix()
-        self.con.execute(f"CREATE VIEW catalog AS SELECT * FROM read_parquet('{cat}')")
+        if cohort:
+            retained = pd.read_csv(cohort, dtype=str)
+            retained = retained.loc[retained.classification.eq("retained"), ["game_id", "side"]].drop_duplicates()
+            self.con.register("retained_sides", retained)
+            self.con.execute("CREATE TEMP VIEW retained_games AS SELECT DISTINCT game_id FROM retained_sides")
+        self.register_view("catalog", f"SELECT * FROM read_parquet('{cat}')", "side")
+        manifest = L1_DATA / "manifest.parquet"
+        if manifest.exists():
+            self.register_view("plot_manifest", f"SELECT * FROM read_parquet('{manifest.as_posix()}', hive_partitioning=false)", "mixed")
         for view, folder in VIEWS.items():
             glob = (L1_DATA / folder).as_posix() + "/*/*.parquet"
             if any((L1_DATA / folder).glob("*/*.parquet")):
-                self.con.execute(
-                    f"CREATE VIEW {view} AS SELECT * FROM read_parquet('{glob}', hive_partitioning=false)")
+                source = f"SELECT * FROM read_parquet('{glob}', hive_partitioning=false)"
+                self.register_view(view, source, "game" if view in ("state", "weight_b3") else "side")
+                if view == "state" and cohort:
+                    self.con.execute(f"CREATE VIEW all_recorded_state AS {source}")
         plt.rcParams.update({"font.size": 9, "axes.grid": True, "grid.alpha": 0.25,
                              "axes.spines.top": False, "axes.spines.right": False,
                              "figure.dpi": 110, "savefig.dpi": 150})
+
+    def register_view(self, name: str, source: str, unit: str) -> None:
+        """Register a plot source and apply the cohort at its native side or game grain."""
+        if self.cohort_key:
+            side = "EXISTS (SELECT 1 FROM retained_sides r WHERE r.game_id = d.game_id AND r.side = d.side)"
+            game = "EXISTS (SELECT 1 FROM retained_games r WHERE r.game_id = d.game_id)"
+            predicate = {"side": side, "game": game,
+                         "mixed": f"CASE WHEN coalesce(d.side, '') = '' THEN {game} ELSE {side} END"}[unit]
+            source = f"SELECT d.* FROM ({source}) d WHERE {predicate}"
+        self.con.execute(f"CREATE VIEW {name} AS {source}")
 
     # ---- options -------------------------------------------------------------------------
     def opt(self, section: str, key: str, default: str = "") -> str:
@@ -102,7 +131,7 @@ class PlotEnv:
         `[filters] min_play_s` (drop games with less active play) and `max_pause_s` (drop games with
         more pause time). Returns `TRUE` when no filter applies.
         """
-        mode = self.opt(f"plot.{plot_id}", "filter", "none")
+        mode = "none" if self.cohort_key else self.opt(f"plot.{plot_id}", "filter", "none")
         parts = []
         if mode in ("short", "both"):
             parts.append(f"{alias}.play_active_s >= {self.opt('filters', 'min_play_s')}")
@@ -132,14 +161,17 @@ class PlotEnv:
         stamp = man.stat().st_mtime_ns if man.exists() else 0
         catalog_path = paths.stage_data_dir("00_catalog") / "catalog.parquet"  # ledger/context source used by plots
         catalog_stamp = catalog_path.stat().st_mtime_ns  # invalidate aggregates when catalog values change
-        key = hashlib.sha1(repr((sql, params, prep, stamp, catalog_stamp)).encode()).hexdigest()[:10]
-        path = CACHE_DIR / f"{name}_{key}.parquet"
+        key_parts = (sql, params, prep, stamp, catalog_stamp)
+        if self.cohort_key:
+            key_parts += (self.cohort_key,)
+        key = hashlib.sha1(repr(key_parts).encode()).hexdigest()[:10]
+        path = self.cache_dir / f"{name}_{key}.parquet"
         if path.exists() and not self.args.recompute:
             return pd.read_parquet(path)
         for stmt in prep or []:
             self.con.execute(stmt)
         df = self.con.execute(sql).fetchdf()
-        for old in CACHE_DIR.glob(f"{name}_*.parquet"):
+        for old in self.cache_dir.glob(f"{name}_*.parquet"):
             old.unlink()
         df.to_parquet(path, index=False)
         return df
@@ -155,7 +187,7 @@ class PlotEnv:
             warnings.simplefilter("ignore")
             fig.tight_layout()
         for fmt in self.formats:
-            fig.savefig(PLOTS_DIR / f"{stem}.{fmt}")
+            fig.savefig(self.output_dir / f"{stem}.{fmt}")
         plt.close(fig)
         print(f"  saved {stem}", flush=True)
 

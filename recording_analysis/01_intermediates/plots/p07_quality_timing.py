@@ -16,7 +16,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from plot_common import L1_DATA, PALETTE, PlotEnv, add_args
+from plot_common import PALETTE, PlotEnv, add_args
 
 STREAMS = ("state_intervals", "haptic_20hz", "robot_20hz", "controller", "weight_b3",
            "skeleton_frames", "skeleton_detections", "audio_10hz")  # independent outputs; omit fault-only windows
@@ -24,11 +24,10 @@ STREAMS = ("state_intervals", "haptic_20hz", "robot_20hz", "controller", "weight
 
 def metadata(env: PlotEnv) -> pd.DataFrame:
     """Called by A2/A5/A7; read manifest output sizes and raw spacing statistics."""
-    source = (L1_DATA / "manifest.parquet").as_posix()  # existing manifest; no telemetry scan
-    sql = f"""SELECT game_id, side, dataset, status, n_rows, bytes,
+    sql = """SELECT game_id, side, dataset, status, n_rows, bytes,
         try_cast(json_extract(stats, '$.median_dt_ms') AS DOUBLE) AS median_dt_ms,
         try_cast(json_extract(stats, '$.max_gap_s') AS DOUBLE) AS max_gap_s
-        FROM read_parquet('{source}', hive_partitioning=false)"""  # spacing refers to raw inputs
+        FROM plot_manifest"""  # spacing refers to raw inputs
     return env.cached("A2_A5_A7_metadata", sql)
 
 

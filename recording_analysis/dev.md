@@ -1,5 +1,12 @@
 # Recording analysis: handover and development plan
 
+## Valid-side scatter explorer (2026-12-18)
+
+`02_valid_games` implements the new four-rule investigation: not entered free play, duration shortfall >5 s, low position-based dial travel, and low input-time share at a configurable physical dial-speed cutoff. Rules combine with OR. The explorer loads the choices from `valid_games.ini` and writes them when Save settings is clicked. Travel uses whole-recording mapped dial positions in robot degrees without crossing gaps/stage changes. Activity and P95/P98 maximum-axis speed/lead use unpaused play including practice. Missing required metrics remain unknown.
+
+The browser has matching X/Y radio columns, rule overlap counts, point selection/search/zoom, INI save/reload and CSV export. Its signal data source is Layer 1; total score is an optional per-side final-ledger lookup from `00_catalog/data/catalog.parquet`, loaded separately without rebuilding the speed cache. The cached cohort is 9,852 indexed sides, including 37 without haptic travel. First preparation took about 28 s; ignored caches contain approximately 11 MiB of scalar rows and 213 MiB of sorted speed samples. Arbitrary speed thresholds query the sorted distributions instead of rereading recordings. See `02_valid_games/README.md` for exact definitions and startup. Earlier Layer 2 plans below are historical proposals, superseded by this explorer's current four-rule definitions.
+
+
 ## Activity explorer migration (2026-12-18)
 
 `01_filter_explorer` is now `01_activity_filter_explorer`. Node serves all 9,815 Layer 1 haptic sides through one persistent Python Parquet reader. The viewer directly uses stored `dialv_mean_dps` and `qd_dps`, with absolute values after the bin mean; there is no SG worker, adjustable smoothing or raw-recording copy/export. Dial positions now use mapped robot degrees. Exact stage/pause and native practice intervals remain linked to all five plots. The six historical examples remain pinned without their obsolete 200 ms reference shares.

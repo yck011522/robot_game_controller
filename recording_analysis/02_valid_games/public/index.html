@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Valid side-games explorer</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script></head>
+<body>
+  <header><div><div class="eyebrow">RECORDING ANALYSIS / LAYER 2</div><h1>Valid side-games</h1><p>Explore the exclusions before choosing the final thresholds. One point is one team-game side.</p></div><div class="actions"><span id="save-state">Loading settings</span><button id="reload-settings">Reload saved</button><button id="save" disabled>Save settings</button><button id="export" disabled>Export classifications</button></div></header>
+  <div id="error" role="alert" hidden></div>
+  <div class="status-row"><span id="status" role="status">Loading Layer 1 summaries…</span><span id="progress"></span></div>
+  <section id="summary" class="summary" aria-label="Classification totals"></section>
+  <main>
+    <aside>
+      <section class="card"><h2>Exclusion rules</h2><p class="muted">A side matching any enabled rule is excluded.</p><div id="rules"></div></section>
+      <section class="card"><h2>Find a side</h2><label>Game ID or side <input id="search" type="search" placeholder="2026-09-27 or full side key"></label><div id="results" class="results"></div></section>
+    </aside>
+    <div class="workspace">
+      <section class="card axes-card"><div class="section-heading"><h2>Choose scatter axes</h2><span class="muted">Units are shown beside each metric</span></div><div id="axes" class="axis-columns"></div></section>
+      <section class="card scatter-card">
+        <div class="section-heading"><h2 id="plot-title">Dial travel × active-input share</h2><button id="reset-zoom">Reset zoom</button></div>
+        <div class="legend"><span><i class="retained"></i>Passes enabled rules</span><span><i class="excluded"></i>Excluded</span><span><i class="unknown"></i>Unknown</span><span id="plot-count"></span></div>
+        <div id="plot-wrap"><canvas id="plot" aria-label="Side-game scatter plot; choose a side using the list below the rules"></canvas><canvas id="overlay" tabindex="0" aria-label="Hover for values, click a point, drag to zoom"></canvas><div id="tooltip" hidden></div></div>
+        <p class="muted">Hover to inspect · Click to select · Drag to zoom · Ctrl+wheel to zoom · Double-click to reset. Missing axis values are counted separately.</p>
+      </section>
+      <section class="card"><div class="section-heading"><h2>Selected side</h2><span id="selection-key" class="mono">Click a point or choose a side</span></div><div id="selected"></div></section>
+    </div>
+  </main>
+  <footer>Movement and timing use 01_intermediates; total score is the selected side's final ledger score from the catalog. Dial travel uses observed mapped positions across the whole recording, without bridging gaps or stage changes. Speed/lead percentiles and input share use unpaused play, including practice. Missing data is never zero activity. Saving writes only valid_games.ini.</footer>
+</body>
+</html>
