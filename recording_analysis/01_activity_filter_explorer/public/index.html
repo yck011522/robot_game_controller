@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#154f49">
+  <title>Activity filter explorer</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Filter explorer home"><span class="brand-icon" aria-hidden="true">∿</span><span>Recording analysis<small>SIGNAL EXPLORER</small></span></a>
+    <div class="topbar-right"><span class="local-badge"><i></i> Local data · read only</span><button id="help-toggle" class="quiet-button" aria-expanded="false">How to explore <span aria-hidden="true">?</span></button></div>
+  </header>
+  <div id="help" class="help-panel" hidden>
+    <strong>One side, five connected views.</strong> Drag any plot to zoom every timeline. Shift-drag to pan, Ctrl+wheel to zoom, or double-click to reset. Hover to inspect the same instant across plots. Shading uses every sample and all six axes, even if a trace is hidden.
+    <br>Speeds are absolute stored SG velocities from Layer 1, using 500 ms support. Pauses do not break smoothing; stage changes and acquisition gaps do. Missing values remain unknown. The initial view omits the first second because play entry can reset dial coordinates. Thresholds are exploratory, not saved corpus exclusions. Long recordings use the navigator and a maximum 30-minute detail window.
+
+  </div>
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="library-section">
+        <div class="eyebrow">LAYER 1 LIBRARY</div>
+        <h1>All sides. <br>Shared signals.</h1>
+        <p class="sidebar-description">Explore quiet, borderline, and active sides before choosing a rule.</p>
+        <label class="search-label"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find a date, side, or profile" aria-label="Search Layer 1 side-games"></label>
+        <div id="library" aria-label="Layer 1 side-games"></div>
+        <p class="library-note">Groups describe the selected examples. They do not filter the corpus.</p>
+      </section>
+      <section class="control-section">
+        <div class="eyebrow">STORED SPEED SOURCE</div><h2 id="speed-source">500 ms SG / 20 Hz</h2>
+        <p class="control-note">Precomputed in Layer 1. No speed fitting or adjustable smoothing in this viewer.</p>
+      </section>
+      <section class="control-section axes-section">
+        <div class="eyebrow">SIX CONSISTENT COLOURS</div>
+        <div id="joint-controls" class="joint-controls" aria-label="Show or hide joint traces"></div>
+        <p class="control-note">Click a joint to hide its trace. Thresholds still consider all six axes.</p>
+      </section>
+      <div class="sidebar-footer">Layer 1 intermediate data.<br>No controller or robot connections.</div>
+    </aside>
+    <section class="workspace" aria-label="Signal exploration workspace">
+      <div id="error" class="error-banner" role="alert" hidden></div>
+      <section class="side-heading">
+        <div><div id="side-group" class="eyebrow">SIDE-GAME INSPECTION</div><h2 id="side-title">Loading your signal library…</h2><p id="side-subtitle" class="subtitle">Preparing local data</p></div>
+        <span id="status" class="status" role="status" aria-live="polite">Loading</span>
+      </section>
+      <section id="metrics" class="metrics" aria-label="Selected side-game context"></section>
+      <div class="time-toolbar">
+        <div class="view-buttons" role="group" aria-label="Time range presets"><button data-view="settled" class="active">Play after 1 s</button><button data-view="play">All play</button><button data-view="recording">Whole recording</button></div>
+        <div class="time-fields"><label>From <input id="time-start" type="number" step="0.1" value="1" aria-label="Shared time range start"></label><span>→</span><label>To <input id="time-end" type="number" step="0.1" value="300" aria-label="Shared time range end"></label><span class="muted">s</span><button id="reset-view" class="quiet-button" title="Reset to play after the first second">Reset zoom</button></div>
+      </div>
+      <section class="recording-navigator"><strong>Recording navigator</strong><span id="recording-span"></span><div id="recording-overview" title="Click to move the detail window"></div><input id="recording-position" type="range" step="0.05" aria-label="Move detail window through the full recording"><p id="range-notice">Detailed views use every stored 20 Hz bin, up to 30 minutes at a time.</p></section>
+      <div class="phase-heading"><span>Time context · this side</span><span id="probe-clock">Hover over a plot to inspect a moment</span></div>
+      <div class="context-row"><span class="context-row-label">Stage</span><div id="phase-strip" class="phase-strip context-track" aria-label="Game stages in the visible time window"></div></div>
+      <div class="context-row"><span class="context-row-label">Practice</span><div id="practice-strip" class="phase-strip context-track" aria-label="Practice players 1 to 6 and free-play periods for this side"></div></div>
+      <div class="context-row"><span class="context-row-label">Run/pause</span><div id="running-strip" class="phase-strip context-track" aria-label="Running and paused intervals"></div></div>
+      <div class="context-legend" aria-label="Timeline colour legend"><span><i style="background:#0072B2"></i>P1</span><span><i style="background:#D99000"></i>P2</span><span><i style="background:#009E73"></i>P3</span><span><i style="background:#D55E00"></i>P4</span><span><i style="background:#B26DA5"></i>P5</span><span><i style="background:#4CA6C5"></i>P6</span><span><i class="legend-free"></i>Free play</span><span><i class="legend-paused"></i>Paused</span><span><i class="legend-unknown"></i>Unknown</span></div>
+      <p class="interaction-note">Drag to zoom · Shift-drag to pan · Ctrl+wheel to zoom · All five timelines stay linked</p>
+      <div id="charts" class="charts"></div>
+      <footer class="workspace-footer">Dial position, lead and robot position use robot degrees. Dial speed uses physical dial degrees/s; robot speed uses robot degrees/s. Shading means “at least one axis strictly above the threshold”; missing data is not inactivity. No threshold is applied to hide or discard data.</footer>
+    </section>
+  </main>
+</body>
+</html>

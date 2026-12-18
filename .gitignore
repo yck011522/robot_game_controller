@@ -49,3 +49,6 @@ recordings/games/*.zip
 # Temporary external-media probe captures (pulled test data, not source)
 logs/full_recording_probe/
 logs/pi_pull_probe/
+
+# recording_analysis: regenerable stage outputs (code and .ini stay tracked)
+recording_analysis/*/data/

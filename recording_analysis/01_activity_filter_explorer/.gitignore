@@ -1,0 +1,5 @@
+# Local runtimes, dependencies, QA files and caches.
+data/
+.tools/
+__pycache__/
+debug.log
